@@ -1,0 +1,14 @@
+# 告诉 Nixpacks 同时安装 Python 和 Node.js
+providers = ["python", "node"]
+
+[phases.setup]
+cmds = [
+  "pip install -r backend/requirements.txt",
+  "cd frontend && npm install",
+]
+
+[phases.build]
+cmds = ["cd frontend && npm run build"]
+
+[start]
+cmd = "cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT"
