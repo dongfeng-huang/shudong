@@ -116,6 +116,30 @@ export function updateReply(replyId: number, content: string) {
   });
 }
 
+// ---- 管理员 ----
+
+export async function adminLogin(password: string) {
+  const res = await request<{ token: string }>('/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password }),
+  });
+  return res.token;
+}
+
+export async function adminDeleteMessage(id: number, token: string) {
+  return request(`/admin/messages/${id}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ token }),
+  });
+}
+
+export async function adminDeleteReply(id: number, token: string) {
+  return request(`/admin/replies/${id}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ token }),
+  });
+}
+
 // ---- 本地用户 ----
 
 const UID_KEY = 'sd_user_id';

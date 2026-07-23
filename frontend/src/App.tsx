@@ -83,6 +83,9 @@ export default function App() {
   const [replyToReply, setReplyToReply] = useState<{ msgId: number; reply: api.Reply } | null>(null);
   const [replyToReplyText, setReplyToReplyText] = useState('');
   const [viewAvatar, setViewAvatar] = useState<api.Message | null>(null);
+  const [adminToken, setAdminToken] = useState('');
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [adminPwd, setAdminPwd] = useState('');
   const myId = api.getMyId();
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -218,6 +221,28 @@ export default function App() {
     api.setMyAvatar(dataUrl); setAvatar(dataUrl);
   };
 
+  // 管理员登录
+  const adminDoLogin = async () => {
+    try {
+      const token = await api.adminLogin(adminPwd);
+      setAdminToken(token);
+      setAdminPwd('');
+      setShowAdmin(false);
+    } catch { alert('密码错误'); }
+  };
+
+  // 管理员删除留言
+  const adminDel = async (id: number) => {
+    if (!confirm('管理员删除此留言？')) return;
+    try { await api.adminDeleteMessage(id, adminToken); load(); } catch { alert('删除失败'); }
+  };
+
+  // 管理员删除回复
+  const adminDelReply = async (rid: number, msgId: number) => {
+    if (!confirm('管理员删除此回复？')) return;
+    try { await api.adminDeleteReply(rid, adminToken); loadReplies(msgId); load(); } catch { alert('删除失败'); }
+  };
+
   // 键盘
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (text.trim()) post(); }
@@ -236,6 +261,14 @@ export default function App() {
               <h1 className="text-xl font-bold text-gray-900">就业树洞</h1>
               <p className="text-xs text-gray-500">匿名倾诉 · 温暖互助</p>
             </div>
+            {adminToken ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs bg-red-100 text-red-500 px-2 py-1 rounded-full">管理员</span>
+                <button onClick={() => setAdminToken('')} className="text-xs text-gray-400 hover:text-gray-600">退出</button>
+              </div>
+            ) : (
+              <button onClick={() => setShowAdmin(true)} className="text-xs text-gray-300 hover:text-gray-500" title="管理">管理</button>
+            )}
           </div>
           {/* 搜索 */}
           <div className="mt-3 flex gap-2">
@@ -362,6 +395,7 @@ export default function App() {
                         </button>
                         {isOwn && <button onClick={() => del(msg.id)} className="flex items-center gap-1 px-2 py-1 rounded-full text-xs text-gray-400 hover:text-red-500 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" />删除</button>}
                         {isOwn && <button onClick={() => { setEditing(msg); setEditText(msg.content); setEditImg(msg.image_url); }} className="flex items-center gap-1 px-2 py-1 rounded-full text-xs text-gray-400 hover:text-amber-500 hover:bg-amber-50"><Edit3 className="w-3.5 h-3.5" />调整</button>}
+                        {adminToken && <button onClick={() => adminDel(msg.id)} className="flex items-center gap-1 px-2 py-1 rounded-full text-xs text-red-400 hover:text-red-600 hover:bg-red-50 border border-red-200">管理删除</button>}
                         <button onClick={() => { setReplyTarget(msg); setReplyText(''); setTimeout(() => replyRef.current?.focus(), 100); }} className="flex items-center gap-1 px-2 py-1 rounded-full text-xs text-gray-400 hover:text-blue-500 hover:bg-blue-50"><Reply className="w-3.5 h-3.5" />回复</button>
                       </div>
                       <button onClick={() => toggle(msg)} className="flex items-center gap-1 text-xs text-blue-500 hover:text-blue-600">
@@ -395,6 +429,7 @@ export default function App() {
                               <div className="flex items-center gap-1 mt-1">
                                 {r.user_local_id === myId && <button onClick={() => delReply(r.id, msg.id)} className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-gray-400 hover:text-red-500 hover:bg-red-50"><Trash2 className="w-3 h-3" />删除</button>}
                                 {r.user_local_id === myId && <button onClick={() => { setEditReply(r); setEditReplyText(r.content); setTimeout(() => editReplyRef.current?.focus(), 100); }} className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-gray-400 hover:text-amber-500 hover:bg-amber-50"><Edit3 className="w-3 h-3" />调整</button>}
+                                {adminToken && <button onClick={() => adminDelReply(r.id, msg.id)} className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-red-400 hover:text-red-600 hover:bg-red-50 border border-red-200">删</button>}
                                 <button onClick={() => { setReplyToReply({ msgId: msg.id, reply: r }); setReplyToReplyText(''); setTimeout(() => replyToReplyRef.current?.focus(), 100); }} className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-gray-400 hover:text-blue-500 hover:bg-blue-50"><Reply className="w-3 h-3" />回复</button>
                               </div>
                             </div>
@@ -506,6 +541,20 @@ export default function App() {
             </div>
             <p className="font-medium text-gray-800">{viewAvatar.display_nickname || '匿名用户'}</p>
             <p className="text-xs text-gray-400 mt-1">点击任意处关闭</p>
+          </div>
+        </div>
+      )}
+
+      {/* 管理员登录弹窗 */}
+      {showAdmin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={() => setShowAdmin(false)}>
+          <div className="bg-white rounded-xl p-6 w-80 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold mb-4">管理员登录</h3>
+            <input type="password" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-pink-400" placeholder="输入管理密码" value={adminPwd} onChange={(e) => setAdminPwd(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && adminDoLogin()} />
+            <div className="flex justify-end gap-2 mt-4">
+              <button onClick={() => setShowAdmin(false)} className="px-4 py-2 text-sm text-gray-500 hover:bg-gray-100 rounded-lg">取消</button>
+              <button onClick={adminDoLogin} className="px-4 py-2 text-sm bg-red-500 text-white rounded-lg">登录</button>
+            </div>
           </div>
         </div>
       )}

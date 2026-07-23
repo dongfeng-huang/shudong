@@ -8,8 +8,14 @@ from fastapi.staticfiles import StaticFiles
 import sqlite3
 import datetime
 import os
+import hashlib
 
 app = FastAPI(title="就业树洞 API", version="1.0.0")
+
+# 管理员密码（SHA256），默认: admin123
+# 修改方式：部署前改 ADMIN_PASSWORD_HASH 的值
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
+ADMIN_HASH = hashlib.sha256(ADMIN_PASSWORD.encode()).hexdigest()
 
 # 允许前端跨域访问
 app.add_middleware(
@@ -186,6 +192,43 @@ def unlike_message(msg_id: int):
     db.commit()
     db.close()
     return {"message": "取消点赞成功"}
+
+
+# ==============================
+#  管理员 API
+# ==============================
+
+@app.post("/api/admin/login")
+def admin_login(body: dict):
+    """管理员登录"""
+    pwd = body.get("password", "")
+    if hashlib.sha256(pwd.encode()).hexdigest() == ADMIN_HASH:
+        return {"token": ADMIN_HASH, "message": "登录成功"}
+    raise HTTPException(401, "密码错误")
+
+
+@app.delete("/api/admin/messages/{msg_id}")
+def admin_delete_message(msg_id: int, body: dict):
+    """管理员删除任意留言"""
+    if body.get("token") != ADMIN_HASH:
+        raise HTTPException(401, "无权限")
+    db = get_db()
+    db.execute("UPDATE messages SET is_deleted=1 WHERE id=?", [msg_id])
+    db.commit()
+    db.close()
+    return {"message": "删除成功"}
+
+
+@app.delete("/api/admin/replies/{reply_id}")
+def admin_delete_reply(reply_id: int, body: dict):
+    """管理员删除任意回复"""
+    if body.get("token") != ADMIN_HASH:
+        raise HTTPException(401, "无权限")
+    db = get_db()
+    db.execute("UPDATE replies SET is_deleted=1 WHERE id=?", [reply_id])
+    db.commit()
+    db.close()
+    return {"message": "删除成功"}
 
 
 # ==============================

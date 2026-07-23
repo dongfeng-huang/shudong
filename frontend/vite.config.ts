@@ -5,8 +5,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    host: '0.0.0.0',
     proxy: {
       '/api': 'http://localhost:8000',
     },
+    allowedHosts: ['ra352a3e.natappfree.cc', '.natappfree.cc'],
   },
 });
